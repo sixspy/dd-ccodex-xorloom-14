@@ -32,6 +32,28 @@ def write_fixture_bin() -> Path:
     return path
 
 
+def _bootstrap_xorloom14() -> dict:
+    """xorloom-14：播种 LOOM-LOG-4 / WEAVE-HALF-6 半写场景并完成首次拉起恢复。
+
+    启动即“拉起”：恢复裁定落库（缺号告警、三面同源标红、正式册零增）。
+    之后仍可通过 /api/cuts/14/run 或 /api/loom/recovery/run 重复拉起（幂等裁定）。
+    """
+    from xorloom.loom import recovery
+
+    seeded = recovery.ensure_canonical_scenario()
+    verdict = recovery.run_recovery(
+        recovery.CANONICAL_SHIFT_CODE, holder="bootstrap-restart", seed_if_missing=False
+    )
+    return {
+        "task_id": recovery.TASK_ID,
+        "scenario": seeded,
+        "first_run_id": verdict.get("run_id"),
+        "first_status": verdict.get("status"),
+        "missing": verdict.get("missing"),
+        "consistent": (verdict.get("consistency") or {}).get("consistent"),
+    }
+
+
 def bootstrap_database() -> dict:
     conn = db.connect()
     db.init_schema(conn)
@@ -40,7 +62,8 @@ def bootstrap_database() -> dict:
     if existing:
         conn.close()
         write_fixture_bin()
-        return {"skipped": True, "feeds": existing}
+        x14 = _bootstrap_xorloom14()
+        return {"skipped": True, "feeds": existing, "xorloom14": x14}
     for ver, label in [(1, "黑匣v1"), (2, "黑匣v2"), (3, "黑匣v3")]:
         conn.execute(
             "INSERT OR IGNORE INTO blackbox_versions(version, label, registered) VALUES (?,?,1)",
@@ -69,7 +92,7 @@ def bootstrap_database() -> dict:
     )
     conn.execute(
         "INSERT INTO thermal_samples(loom_id, mem_kb, threshold_kb, xor_digest_hex, kit_green) VALUES (?,?,?,?,?)",
-        (1, 640, 1024, stream[-16:].hex(), 0),
+        (1, 640, 1024, stream[-16:].hex(), 1),
     )
     conn.execute(
         "INSERT INTO loom_sessions(loom_name, buffer_token, active) VALUES (?,?,?)",
@@ -78,4 +101,10 @@ def bootstrap_database() -> dict:
     conn.commit()
     conn.close()
     write_fixture_bin()
-    return {"feed_id": feed_id, "bytes": len(stream), "teeth": len(parsed.teeth)}
+    x14 = _bootstrap_xorloom14()
+    return {
+        "feed_id": feed_id,
+        "bytes": len(stream),
+        "teeth": len(parsed.teeth),
+        "xorloom14": x14,
+    }

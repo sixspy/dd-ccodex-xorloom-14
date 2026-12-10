@@ -28,5 +28,6 @@ SCRAP_REASON_LABELS = {
     "boundary_break": "断在齿边界",
     "loom_contention": "双织机争用",
     "log_half_write": "织造日志半写",
+    "block_missing": "缺号缺席告警",
     "thermal_over": "温升内存越阈",
 }

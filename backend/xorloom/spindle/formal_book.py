@@ -12,10 +12,24 @@ def list_formal_books(limit: int = 40) -> list[dict[str, Any]]:
     conn = db.connect()
     try:
         rows = conn.execute(
-            "SELECT id, trace_id, book_no, version, status, promoted_at FROM formal_cuts ORDER BY id DESC LIMIT ?",
+            "SELECT id, trace_id, book_no, version, status, promoted_at, "
+            "shift_code, block_nos_json, continuity_ok, recovery_run_id, confirmed_at "
+            "FROM formal_cuts ORDER BY id DESC LIMIT ?",
             (limit,),
         ).fetchall()
-        return [dict(r) for r in rows]
+        out: list[dict[str, Any]] = []
+        for r in rows:
+            item = dict(r)
+            if item.get("block_nos_json"):
+                try:
+                    item["block_nos"] = json.loads(item["block_nos_json"])
+                except (ValueError, TypeError):
+                    item["block_nos"] = []
+            else:
+                item["block_nos"] = None
+            item["continuity_ok"] = bool(item.get("continuity_ok"))
+            out.append(item)
+        return out
     finally:
         conn.close()
 
